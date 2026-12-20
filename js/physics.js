@@ -74,11 +74,12 @@ export class Vehicle {
     const vf = dot(this.v, Z), speed = Math.hypot(...this.v); this.speed = vf;
     // ---- sürücü girişleri ve ileri/geri seçimi
     let thr = inp.throttle, brk = inp.brake;
-    if (!this.manual) {
-      if (this.mode === 'D' && brk > .1 && vf < .6 && thr < .05) { this.mode = 'R'; this.gear = -1; this.shiftT = .3; }
-      else if (this.mode === 'R' && thr > .1 && vf > -.6) { this.mode = 'D'; this.gear = 1; this.shiftT = .3; }
-      if (this.mode === 'R' && (thr < .1 || vf > -.6)) [thr, brk] = [brk, thr];
-    }
+    // gaz her zaman ileri, fren her zaman geri: ters yönde hareket varken önce frenler, yavaşlayınca vites değişir.
+    // Kaygan yokuşta fren aracı durduramazsa bir saniye sonra yine de istenen yöne geçer.
+    this.turnT = this.mode === 'R' && thr > .1 ? (this.turnT || 0) + dt : 0;
+    if (this.mode === 'D' && brk > .1 && vf < .6 && thr < .05) { this.mode = 'R'; this.gear = -1; this.shiftT = .3; }
+    else if (this.mode === 'R' && thr > .1 && (vf > -.6 || this.turnT > 1 && vf > -4)) { this.mode = 'D'; this.gear = 1; this.shiftT = .3; }
+    if (this.mode === 'R') [thr, brk] = [brk * clamp((10 + vf) / 1.5, 0, 1), thr]; // geri viteste hız yaklaşık 35 km/sa ile sınırlı
     this.throttle += (thr - this.throttle) * Math.min(1, dt * 9); this.brake += (brk - this.brake) * Math.min(1, dt * 14); this.hand = inp.hand;
     const maxSteer = .62 / (1 + (speed / 17) ** 2 * 1.25);
     const tgt = inp.steer * maxSteer, rate = (Math.abs(tgt) < Math.abs(this.steer) ? 2.4 : 1.35) * dt;
