@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Bozkır 4x4</title>
+<meta name="claude:search" content="Gerçekçi 3D arazi sürüş oyunu. Oyuncu SUV, kısa arazi aracı ya da pikapla dağ-orman veya çöl-kanyon haritasında sürer, kurtarma ve taşıma görevleri yapar, aracını geliştirir; ilkbahar, yaz, sonbahar ve kış zemin tutunmasını değiştirir. Süspansiyon, diferansiyel kilidi, 4L vites ve lastik basıncı simüle edilir. Değişken hava, fırtına, vinç, hasar, fren ve motor ısısı vardır. Off-road driving simulator, 4x4 game, three.js.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#f3ede0;--dim:#cfc6b4;--bg:#1a1712;--pane:rgba(24,21,16,.72);--acc:#ff5a1f;--line:rgba(243,237,224,.2)}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%}body{margin:0;background:var(--bg);color:var(--ink);font:500 15px/1.4 Barlow,"Helvetica Neue",Arial,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;overscroll-behavior:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+h1,.num{font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif}h1{margin:0;font-weight:700;font-size:clamp(44px,6vw,68px);line-height:.95}
+#load{position:fixed;inset:0;display:grid;place-content:center start;gap:14px;padding:8vw;background:linear-gradient(180deg,#8a7d68,#4a4032 55%,#1a1712)}#load p{margin:0;font-size:17px}
+.track{width:min(420px,80vw);height:5px;background:rgba(0,0,0,.35)}#bar{height:100%;width:2%;background:var(--acc);transition:width .2s}
+#menu{position:fixed;inset:0 auto 0 0;width:min(440px,100%);padding:max(26px,env(safe-area-inset-top)) 28px max(24px,env(safe-area-inset-bottom)) max(28px,env(safe-area-inset-left));background:var(--pane);overflow-y:auto;display:flex;flex-direction:column;gap:18px}
+#menu p{margin:6px 0 0;color:var(--dim)}h2{margin:0 0 8px;font-size:15px;font-weight:600}
+#seasons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#seasons button{display:grid;grid-template-columns:34px minmax(0,1fr);column-gap:10px;text-align:left;padding:9px;border:1px solid var(--line);border-radius:6px;min-height:66px;align-content:center}#seasons i{grid-row:span 2;border-radius:4px;height:46px}#seasons b{font-size:16px;font-weight:600;line-height:1.2}#seasons span{font-size:13px;line-height:1.25;color:var(--dim)}
+[aria-pressed=true]{border-color:var(--ink)!important;background:rgba(243,237,224,.14)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}.seg button{flex:1 1 auto;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:6px}
+#paints{display:flex;gap:10px}#paints button{width:44px;height:44px;border-radius:50%;background:var(--c)!important;border:2px solid rgba(243,237,224,.35)}#paints [aria-pressed=true]{border-color:#fff!important;box-shadow:0 0 0 3px var(--acc)}
+#go{min-height:56px;border-radius:6px;background:var(--acc);color:#1c0c04;font-size:20px;font-weight:600;flex:none}#go:hover{background:#ff7240}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 12px;margin:0;font-size:14px}dt{font-weight:600}dd{margin:0;color:var(--dim)}
+#hud{position:fixed;inset:0;pointer-events:none;padding:max(16px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));text-shadow:0 1px 3px rgba(0,0,0,.6)}#hud button{pointer-events:auto;text-shadow:none}
+.box{position:absolute;background:var(--pane);border-radius:8px;padding:10px 14px}
+#tl{left:18px;top:16px;display:flex;gap:16px;align-items:center}#season{font:600 24px/1 "Barlow Condensed",Arial,sans-serif}#sub,#wxn,#grip,#best{font-size:13px;color:var(--dim)}
+#tc{left:50%;top:16px;transform:translateX(-50%);display:grid;grid-template-columns:34px auto auto;gap:0 14px;align-items:center}#arrow{grid-row:span 2;width:34px;height:34px}#time{font:600 26px/1 "Barlow Condensed",Arial,sans-serif;font-variant-numeric:tabular-nums}#gate,#dist{font-size:14px;white-space:nowrap}#dist{font-variant-numeric:tabular-nums;text-align:right}
+#map{position:absolute;right:18px;top:16px;width:168px;height:168px;border-radius:50%;border:3px solid var(--pane)}
+#br{right:18px;bottom:16px;width:196px;height:176px;background:none;padding:0}#br svg{position:absolute;inset:0;width:196px;height:196px}#br circle{fill:none;stroke-width:9}#br .b{fill:rgba(24,21,16,.72);stroke:rgba(243,237,224,.2)}#rpm{stroke:var(--ink);stroke-dasharray:283;transition:stroke .1s}#rpm.hot{stroke:var(--acc)}
+#kmh{position:absolute;inset:46px 0 auto;text-align:center;font-size:72px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums}#br small{position:absolute;left:0;right:0;top:116px;text-align:center;font-size:13px;color:var(--dim)}#gr{position:absolute;left:0;right:0;top:140px;display:flex;gap:12px;justify-content:center;font-size:26px;font-weight:600;line-height:1}#range{color:var(--acc)}
+#bl{left:18px;bottom:16px;display:flex;gap:16px;align-items:center}#bl svg.ch{width:84px;height:126px;flex:none}.ch rect,.ch path{stroke:var(--ink);stroke-width:1.5;fill:none}.ch .s{fill:var(--dim);stroke:none}.ch .d{fill:rgba(243,237,224,.25);stroke:none}.ch .d.on{fill:var(--acc)}
+#surf{font:600 22px/1.1 "Barlow Condensed",Arial,sans-serif}.inc{display:flex;gap:16px;margin-top:8px}.inc div{display:grid;justify-items:center;font-size:14px;font-variant-numeric:tabular-nums}.inc svg{width:44px;height:26px;overflow:visible;stroke:var(--ink);fill:none;stroke-width:2;transition:transform .1s linear}
+#sw{left:50%;bottom:16px;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:4px;padding:5px;width:min(640px,calc(100% - 620px))}.vit{display:grid;grid-template-columns:auto auto;gap:1px 10px;margin-top:8px;font-size:13px;font-variant-numeric:tabular-nums}.vit span{color:var(--dim)}.vit b{font-weight:600}.vit b.bad{background:var(--acc);color:#1c0c04;padding:0 4px;border-radius:3px}#sw button{min-height:44px;min-width:50px;padding:4px 9px;border-radius:5px;font-size:13px;line-height:1.15;color:var(--dim)}#sw button b{display:block;color:var(--ink);font-size:15px;font-weight:600}#sw button.on{background:var(--ink);color:#4b4436}#sw button.on b{color:#1a1712}#sw button:hover:not(.on){background:rgba(243,237,224,.14)}
+#msg{position:absolute;left:50%;top:104px;transform:translateX(-50%);background:var(--pane);padding:9px 18px;border-radius:6px;font-size:17px;opacity:0;transition:opacity .25s;max-width:calc(100% - 36px);text-align:center}#msg.on{opacity:1}
+#fade{position:fixed;inset:0;background:#14110d;opacity:0;pointer-events:none;transition:opacity .3s}#fade.on{opacity:1}
+#touch{display:none}#touch button{position:absolute;width:76px;height:76px;border-radius:50%;background:var(--pane);border:2px solid var(--line);touch-action:none;font-weight:600}#touch button.on{background:var(--ink);color:#1a1712}
+@media(pointer:coarse){#touch{display:block}#bl,#sw{display:none}#br{bottom:118px;transform:scale(.72);transform-origin:100% 100%}}
+@media(max-width:1180px){#sw{bottom:auto;top:200px;left:auto;right:18px;transform:none;flex-direction:column;width:168px;display:grid;grid-template-columns:1fr 1fr}}
+@media(max-width:1180px) and (pointer:coarse){#sw{display:none}}
+@media(max-width:760px){#map{width:104px;height:104px}#tc{left:18px;top:102px;transform:none}#msg{top:182px}#bl .inc{display:none}#sw{top:134px;width:124px;font-size:12px}#sw button{min-width:0;padding:4px}#menu{inset:auto 0 0 0;width:100%;height:62%;padding:18px 16px}}
+@media(max-height:560px) and (min-width:761px){#sw{display:none}}
+@media(prefers-reduced-motion:reduce){#fade,#msg{transition:none}}
+.hd{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}#money{font:600 26px/1 "Barlow Condensed",Arial,sans-serif;font-variant-numeric:tabular-nums}#tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid var(--line);flex:none}#tabs button{min-height:44px;padding:0 2px;color:var(--dim);border-bottom:3px solid transparent}#tabs [aria-selected=true]{color:var(--ink);font-weight:600;border-color:var(--acc)}
+.tp{display:flex;flex-direction:column;gap:18px}.its{display:grid;gap:8px}.it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;text-align:left;padding:10px 12px;border:1px solid var(--line);border-radius:6px;min-height:58px}.it b{font-size:17px;font-weight:600}.it small{font-size:13px;font-weight:500;color:var(--dim)}.it em{font-style:normal;font-weight:600;font-variant-numeric:tabular-nums;text-align:right}.it span{grid-column:1/-1;font-size:14px;line-height:1.3;color:var(--dim)}.it:hover,#seasons button:hover,.seg button:hover{border-color:var(--dim)}#note:empty{display:none}#menu h1{font-size:44px}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="view" aria-label="Oyun görüntüsü"></canvas>
+<div id="hud" hidden>
+  <div class="box" id="tl"><div><div id="season">Yaz</div><div id="sub"></div><div id="wxn"></div></div></div>
+  <div class="box" id="tc"><svg id="arrow" viewBox="-17 -17 34 34"><path d="M0-14 10 11 0 5-10 11Z" fill="#ff5a1f"/></svg><span id="time">0:00.0</span><span id="dist"></span><span id="gate"></span><span id="best"></span></div>
+  <canvas id="map" width="336" height="336"></canvas>
+  <div id="msg" role="status"></div>
+  <div class="box" id="bl">
+    <svg class="ch" viewBox="0 0 84 126" aria-hidden="true"><path d="M42 24V102M22 24H62M22 102H62"/><rect class="d" x="36" y="18" width="12" height="12"/><rect class="d" id="d-cen" x="35" y="56" width="14" height="14"/><rect class="d" id="d-rear" x="36" y="96" width="12" height="12"/>
+      <rect id="w0" x="8" y="8" width="14" height="32" rx="3"/><rect id="w1" x="62" y="8" width="14" height="32" rx="3"/><rect id="w2" x="8" y="86" width="14" height="32" rx="3"/><rect id="w3" x="62" y="86" width="14" height="32" rx="3"/>
+      <rect class="s" id="s0" x="1" y="8" width="4" height="10"/><rect class="s" id="s1" x="79" y="8" width="4" height="10"/><rect class="s" id="s2" x="1" y="86" width="4" height="10"/><rect class="s" id="s3" x="79" y="86" width="4" height="10"/></svg>
+    <div><div id="surf"></div><div id="grip"></div><div class="inc"><div><svg id="rollI" viewBox="0 0 44 26"><path d="M8 20V11L12 3H32L36 11V20ZM8 11H36M9 20V25M35 20V25"/></svg><span id="roll"></span></div><div><svg id="pitchI" viewBox="0 0 44 26"><path d="M2 18V4H26L31 10 42 12V18ZM9 18V24M35 18V24"/></svg><span id="pitch"></span></div></div><div class="vit"><span>Yakıt</span><b id="v-fuel"></b><span>Motor</span><b id="v-eng"></b><span>Fren</span><b id="v-brk"></b><span>Hasar</span><b id="v-dmg"></b></div></div>
+  </div>
+  <div class="box" id="sw"><button type="button" id="b-low" data-act="low"><b>4L</b>G</button><button type="button" id="b-cen" data-act="cen"><b>Orta kilit</b>1</button><button type="button" id="b-rear" data-act="rear"><b>Arka kilit</b>2</button><button type="button" id="b-tc" data-act="tc"><b>Çekiş</b>T</button><button type="button" id="b-hdc" data-act="hdc"><b>İniş</b>J</button><button type="button" id="b-win" data-act="winch"><b>Vinç</b>F</button><button type="button" data-act="psi"><b><span id="psi">2.2</span> bar</b>P</button><button type="button" id="b-light" data-act="light"><b>Far</b>L</button><button type="button" data-act="cam"><b>Kamera</b>C</button><button type="button" data-act="rec"><b>Kurtar</b>R</button><button type="button" data-act="fix"><b>Onar</b>X</button><button type="button" data-act="wx"><b>Hava</b>K</button><button type="button" data-act="season"><b>Mevsim</b>N</button><button type="button" data-act="menu"><b>Menü</b>Esc</button></div>
+  <div class="box num" id="br"><svg viewBox="0 0 110 110" aria-hidden="true"><circle class="b" cx="55" cy="55" r="45" stroke-dasharray="212 283" transform="rotate(135 55 55)" style="stroke-width:5"/><circle id="rpm" cx="55" cy="55" r="45" transform="rotate(135 55 55)" style="stroke-width:5"/></svg><div id="kmh">0</div><small>km/sa</small><div id="gr"><span id="gear">D1</span><span id="range">4H</span></div></div>
+  <div id="touch"><button type="button" data-t="l" style="left:18px;bottom:24px">Sol</button><button type="button" data-t="r" style="left:108px;bottom:24px">Sağ</button><button type="button" data-t="b" style="right:108px;bottom:24px">Fren</button><button type="button" data-t="g" style="right:18px;bottom:24px">Gaz</button><button type="button" data-act="cam" style="left:18px;bottom:116px;width:60px;height:60px;font-size:13px">Kamera</button><button type="button" data-act="rec" style="left:88px;bottom:116px;width:60px;height:60px;font-size:13px">Kurtar</button><button type="button" data-act="menu" style="left:158px;bottom:116px;width:60px;height:60px;font-size:13px">Menü</button><button type="button" data-act="winch" style="left:18px;bottom:184px;width:60px;height:60px;font-size:13px">Vinç</button><button type="button" data-act="low" style="left:88px;bottom:184px;width:60px;height:60px;font-size:13px">4L</button><button type="button" data-act="fix" style="left:158px;bottom:184px;width:60px;height:60px;font-size:13px">Onar</button></div>
+</div>
+<section id="menu" hidden>
+  <div class="hd"><h1>Bozkır 4x4</h1><span id="money" aria-label="Para"></span></div>
+  <div id="tabs" role="tablist"><button type="button" role="tab" data-tab="sur">Sürüş</button><button type="button" role="tab" data-tab="gor">Görevler</button><button type="button" role="tab" data-tab="gar">Garaj</button><button type="button" role="tab" data-tab="tus">Tuşlar</button></div>
+  <button type="button" id="go">Serbest sür</button>
+  <div id="note" role="status"></div>
+  <div class="tp" id="t-sur"><div><h2>Harita</h2><div class="its" id="maps"></div></div>
+  <div><h2>Mevsim</h2><div id="seasons"></div></div>
+  <div><h2>Günün saati</h2><div class="seg" id="times"></div></div>
+  <div><h2>Hava</h2><div class="seg" id="wxs"></div></div>
+  <div><h2>Görüntü kalitesi</h2><div class="seg" id="quals"></div></div></div>
+  <div class="tp" id="t-gor"><div class="its" id="missions"></div><p>Her tur da para kazandırır: 120 ₺, rekor kırarsan 250 ₺. Bitirdiğin görev bir sonrakinde zorlaşır ve daha çok öder.</p></div>
+  <div class="tp" id="t-gar"><div><h2>Araç</h2><div class="its" id="vehs"></div></div><div><h2>Boya</h2><div id="paints"></div></div><div><h2>Lastik</h2><div class="its" id="tires"></div></div><div><h2>Parçalar</h2><div class="its" id="ups"></div></div></div>
+  <div class="tp" id="t-tus"><div><h2>Tuşlar</h2><dl><dt>W A S D</dt><dd>gaz, fren/geri, direksiyon (ok tuşları da olur)</dd><dt>Boşluk</dt><dd>el freni</dd><dt>G, 1, 2</dt><dd>4L arazi vitesi, orta ve arka diferansiyel kilidi</dd><dt>F</dt><dd>vinç: öndeki ağaca ya da mahsur araca bağlan</dd><dt>J</dt><dd>yokuş iniş kontrolü</dd><dt>X, K</dt><dd>onar ve yakıt doldur, havayı değiştir</dd><dt>P, T</dt><dd>lastik basıncı, çekiş kontrolü</dd><dt>M, Q, E</dt><dd>manuel vites, düşür, yükselt</dd><dt>C, fare</dt><dd>kamera değiştir, etrafa bak</dd><dt>L, B</dt><dd>far, tavan ışığı</dd><dt>N, H</dt><dd>mevsimi ve saati değiştir</dd><dt>R, V</dt><dd>aracı kurtar, sesi kapat</dd></dl><p>Oyun kolu da çalışır.</p></div></div>
+</section>
+<div id="load"><h1>Bozkır 4x4</h1><p id="loadmsg">Yükleniyor</p><div class="track"><div id="bar"></div></div></div>
+<div id="fade"></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
