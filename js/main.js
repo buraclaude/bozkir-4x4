@@ -24,9 +24,8 @@ import { clamp, lerp, smooth, pause } from './util.js';
 const $ = id => document.getElementById(id);
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('bozkir.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('bozkir.' + k, JSON.stringify(v)); } catch { /* depolama kapalı olabilir */ } } };
 const opt = { season: store.get('season', 1), time: store.get('time', 0), paint: store.get('paint', 0), wx: store.get('wx', 0), q: store.get('q', matchMedia('(pointer:coarse)').matches ? 0 : 1), mute: false, map: store.get('map', 0), tab: 'sur' };
-// kayıt: para, sahip olunan araç, lastik ve parçalar, görev seviyeleri
-const save = { money: 400, veh: 0, own: [0], tires: [0], tire: 0, up: {}, lv: [0, 0, 0, 0], ...store.get('save', {}) }, keep = () => store.set('save', save), upNow = () => ({ ...save.up, tire: save.tire }); let SEASONS = opt.map ? DESERT : GREEN;
-const tl = v => v.toLocaleString('tr-TR') + ' ₺';
+// kayıt: seçili araç, lastik ve parçalar, görev seviyeleri. Her şey ücretsiz ve baştan açık.
+const save = { veh: 0, tire: 0, up: {}, lv: [0, 0, 0, 0], ...store.get('save', {}) }, keep = () => store.set('save', save), upNow = () => ({ ...save.up, tire: save.tire }); for (const k of ['money', 'own', 'tires']) delete save[k]; let SEASONS = opt.map ? DESERT : GREEN;
 const progress = (p, t) => { $('bar').style.width = Math.round(p * 100) + '%'; if (t) $('loadmsg').textContent = t; };
 
 let renderer, scene, camera, composer, bloom, world, terrain, flora, sky, car, fx, veh, wx, birds, animals, mis, gates = [], gateG = null; const cars = {}, npcs = {};
@@ -63,7 +62,7 @@ async function npcCar(i) { if (!npcs[i]) { npcs[i] = new CarModel(scene, VEHICLE
 async function startMission(i) {
   if (st.fading) return; st.fading = true; $('fade').classList.add('on'); await new Promise(q => setTimeout(q, 320)); respawnStart(); veh.repair(); const c = await mis.start(i, veh, save.lv[i], npcCar); if (c.path.length > 12) { const [p, q] = [c.path[3], c.path[9]]; veh.reset(p[0], p[1], Math.atan2(q[0] - p[0], q[1] - p[1])); terrain.tLast.length = 0; } wx.mode = c.id === 'kurtar' ? 3 : opt.wx; st.fading = false; $('fade').classList.remove('on'); play(c.note);
 }
-function endMission(q, quit) { wx.mode = opt.wx; veh.cargo = 0; if (veh.winch?.veh) veh.winch = null; st.run = false; st.next = 0; st.lapT = 0; showBest(); if (quit) return say('Görev bırakıldı'); if (q.ok) { save.money += q.pay; save.lv[q.i]++; keep(); snd.beep(1180, .35); } else snd.beep(300, .4); say(q.ok ? `${q.text}. ${tl(q.pay)} kazandın` : `${q.text}. Menüden yeniden dene`, 6); st.run = false; st.next = 0; }
+function endMission(q, quit) { wx.mode = opt.wx; veh.cargo = 0; if (veh.winch?.veh) veh.winch = null; st.run = false; st.next = 0; st.lapT = 0; showBest(); if (quit) return say('Görev bırakıldı'); if (q.ok) { save.lv[q.i]++; keep(); snd.beep(1180, .35); } else snd.beep(300, .4); say(q.ok ? `${q.text}. Görev tamamlandı` : `${q.text}. Menüden yeniden dene`, 6); st.run = false; st.next = 0; }
 function missionHud() { const c = mis.cur, g = mis.goal, d = g ? Math.hypot(g.x - veh.p[0], g.z - veh.p[2]) : 0; set('gate', c.info); set('best', c.name); set('time', fmt(c.t)); set('dist', g ? `${Math.round(d)} m` : ''); let t = g; if (c.path.length) { let b = 0, bd = 1e9; c.path.forEach((p, i) => { const q = (p[0] - veh.p[0]) ** 2 + (p[1] - veh.p[2]) ** 2; if (q < bd) { bd = q; b = i; } }); if (b < c.path.length - 14) { const p = c.path[b + 14]; t = { x: p[0], z: p[1] }; } } if (t) aim(t); gates.forEach(q => { q.mat.emissiveIntensity = .06; }); }
 function respawnStart() { const T = world.trails[0], a = T[T.length - 12], b = T[T.length - 6]; veh.reset(a[0], a[1], Math.atan2(b[0] - a[0], b[1] - a[1])); camInit = true; st.next = 0; st.run = false; st.lapT = 0; terrain.clearTracks(); }
 
@@ -105,7 +104,7 @@ function showBest() { const b = store.get('best' + opt.season + (opt.map ? 'c' :
 function gateLogic(dt) {
   const g = gates[st.next], d = Math.hypot(g.x - veh.p[0], g.z - veh.p[2]); if (st.run) st.lapT += dt;
   if (d < 6.5) {
-    if (st.next === 0) { if (st.run) { const b = store.get('best' + opt.season + (opt.map ? 'c' : ''), 0), rec = !b || st.lapT < b; if (rec) store.set('best' + opt.season + (opt.map ? 'c' : ''), st.lapT); say(`Tur ${fmt(st.lapT)}${rec ? ', yeni rekor' : ''}. ${tl(rec ? 250 : 120)} kazandın`, 5); save.money += rec ? 250 : 120; keep(); showBest(); } st.run = true; st.lapT = 0; if (d) snd.beep(1180, .3); } else snd.beep(880, .14);
+    if (st.next === 0) { if (st.run) { const b = store.get('best' + opt.season + (opt.map ? 'c' : ''), 0), rec = !b || st.lapT < b; if (rec) store.set('best' + opt.season + (opt.map ? 'c' : ''), st.lapT); say(`Tur ${fmt(st.lapT)}${rec ? ', yeni rekor' : ''}`, 5); showBest(); } st.run = true; st.lapT = 0; if (d) snd.beep(1180, .3); } else snd.beep(880, .14);
     st.next = (st.next + 1) % gates.length;
   }
   gates.forEach((q, i) => { q.mat.emissiveIntensity = i === st.next ? .75 : .06; });
@@ -128,7 +127,7 @@ const act = {
   man() { veh.manual = !veh.manual; say(veh.manual ? 'Manuel vites: Q düşür, E yükselt' : 'Otomatik vites'); if (!veh.manual && veh.gear < 1) { veh.gear = 1; veh.mode = 'D'; } }, up() { if (veh.manual) veh.shift(1); }, down() { if (veh.manual) veh.shift(-1); },
   winch() { if (!veh.running) return say('Vinç için motor çalışmalı'); const had = veh.winch, w = veh.attach(); say(had ? 'Vinç halatı çözüldü' : w.veh ? 'Halat araca bağlandı. Freni tut, halat kısalınca geri git' : w.tree ? 'Vinç ağaca bağlandı, halat sarılıyor' : 'Yakında ağaç yok, yer kazığı çakıldı'); },
   hdc() { veh.hdc = !veh.hdc; say(veh.hdc ? 'Yokuş iniş kontrolü açık: gazı bırak, araç kendini tutar' : 'Yokuş iniş kontrolü kapalı'); },
-  fix() { if (Math.abs(veh.speed) > 1) return say('Onarım için dur'); if (mis.cur) { if (mis.cur.id === 'yakit') return say('Bu görevde dolum ve onarım yok'); if (save.money < 150) return say('Görevde onarım 150 ₺, paran yetmiyor'); save.money -= 150; keep(); } veh.repair(); if (veh.depth < 1) { veh.running = true; veh.stall = 0; } say('Araç onarıldı, depo dolduruldu' + (mis.cur ? ' (150 ₺)' : '')); },
+  fix() { if (Math.abs(veh.speed) > 1) return say('Onarım için dur'); if (mis.cur?.id === 'yakit') return say('Bu görevde dolum ve onarım yok'); veh.repair(); if (veh.depth < 1) { veh.running = true; veh.stall = 0; } say('Araç onarıldı, depo dolduruldu'); },
   wx() { opt.wx = (opt.wx + 1) % 4; setWx(); say(`Hava: ${MODES[opt.wx]}`); },
   rec: recover, season() { changeSeason((opt.season + 1) % 4, opt.time); }, time() { changeSeason(opt.season, (opt.time + 1) % 4); }, mute() { opt.mute = !opt.mute; say(opt.mute ? 'Ses kapalı' : 'Ses açık'); }, menu() { st.playing ? openMenu() : play(); }
 };
@@ -179,23 +178,22 @@ function hud(dt) {
 // ---------------- menü
 function buildMenu() {
   const sw = opt.map ? ['linear-gradient(#bcd3df,#c9b277 55%,#8f8a4a)', 'linear-gradient(#8fc1e6,#e3b878 50%,#b5673a)', 'linear-gradient(#d8b187,#cf8f52 55%,#8f4c2b)', 'linear-gradient(#a9c6dd,#d9bd92 55%,#9c6a48)'] : ['linear-gradient(#b9d3a0,#6f9a3e 60%,#6b4a2e)', 'linear-gradient(#8fc1e6,#d8c27a 55%,#a88450)', 'linear-gradient(#d9b48c,#c9581c 55%,#6b3516)', 'linear-gradient(#b8cbdc,#eef3f7 55%,#c3d0dc)'], on = v => `aria-pressed="${!!v}"`;
-  const card = (d, n, t, r, p) => `<button type="button" class="it" ${d} ${on(p)}><b>${n}</b><em>${r}</em><span>${t}</span></button>`, M = save.money, price = (own, pr, act) => own ? act : M >= pr ? tl(pr) : `${tl(pr)}, yetmiyor`;
-  for (const b of document.querySelectorAll('#tabs button')) b.setAttribute('aria-selected', b.dataset.tab === opt.tab); for (const k of ['sur', 'gor', 'gar', 'tus']) $('t-' + k).hidden = k !== opt.tab; $('money').textContent = tl(M); $('go').textContent = mis.cur ? 'Göreve dön' : 'Serbest sür';
+  const card = (d, n, t, r, p) => `<button type="button" class="it" ${d} ${on(p)}><b>${n}</b><em>${r}</em><span>${t}</span></button>`;
+  for (const b of document.querySelectorAll('#tabs button')) b.setAttribute('aria-selected', b.dataset.tab === opt.tab); for (const k of ['sur', 'gor', 'gar', 'tus']) $('t-' + k).hidden = k !== opt.tab; $('go').textContent = mis.cur ? 'Göreve dön' : 'Serbest sür';
   $('maps').innerHTML = MAPS.map((m, i) => card(`data-m="${i}"`, m.name, m.note, '', i === opt.map)).join('');
   $('seasons').innerHTML = SEASONS.map((s, i) => `<button type="button" data-s="${i}" ${on(i === opt.season)}><i style="background:${sw[i]}"></i><b>${s.name}</b><span>${s.note}</span></button>`).join(''); $('times').innerHTML = TIMES.map((t, i) => `<button type="button" data-ti="${i}" ${on(i === opt.time)}>${t.name}</button>`).join(''); $('paints').innerHTML = PAINTS.map((p, i) => `<button type="button" data-p="${i}" ${on(i === opt.paint)} aria-label="${p[0]}" title="${p[0]}" style="--c:#${p[1].toString(16).padStart(6, '0')}"></button>`).join(''); $('wxs').innerHTML = MODES.map((p, i) => `<button type="button" data-w="${i}" ${on(i === opt.wx)}>${opt.map && opt.season && i > 1 ? ['Rüzgârlı', 'Kum fırtınası'][i - 2] : p}</button>`).join(''); $('quals').innerHTML = ['Düşük', 'Orta', 'Yüksek'].map((p, i) => `<button type="button" data-q="${i}" ${on(i === opt.q)}>${p}</button>`).join('');
-  $('missions').innerHTML = MISSIONS.map((m, i) => card(`data-g="${i}"`, m.name + (save.lv[i] ? ` <small>seviye ${Math.min(save.lv[i], 5) + 1}</small>` : ''), m.note, tl(Math.round(m.pay * (1 + Math.min(save.lv[i], 5) * .12) / 10) * 10), mis.cur?.i === i)).join('') + (mis.cur ? '<button type="button" class="it" data-quit="1"><b>Görevi bırak</b><em></em><span>Ödeme alınmaz</span></button>' : '');
-  $('vehs').innerHTML = VEHICLES.map((v, i) => card(`data-v="${i}"`, v.name, `${v.note}. ${v.C.mass.toLocaleString('tr-TR')} kg`, price(save.own.includes(i), v.price, i === save.veh ? 'Kullanılıyor' : 'Seç'), i === save.veh)).join('');
-  $('tires').innerHTML = TIRES.map((v, i) => card(`data-l="${i}"`, v.name, v.note, price(save.tires.includes(i), v.price, i === save.tire ? 'Takılı' : 'Tak'), i === save.tire)).join('');
-  $('ups').innerHTML = UPGRADES.map(v => card(`data-u="${v.id}"`, v.name, v.note, price(v.id in save.up, v.price, save.up[v.id] ? 'Takılı' : 'Çıkarıldı'), save.up[v.id])).join('');
+  $('missions').innerHTML = MISSIONS.map((m, i) => card(`data-g="${i}"`, m.name + (save.lv[i] ? ` <small>seviye ${Math.min(save.lv[i], 5) + 1}</small>` : ''), m.note, mis.cur?.i === i ? 'Sürüyor' : '', mis.cur?.i === i)).join('') + (mis.cur ? '<button type="button" class="it" data-quit="1"><b>Görevi bırak</b><em></em><span>Serbest sürüşe dön</span></button>' : '');
+  $('vehs').innerHTML = VEHICLES.map((v, i) => card(`data-v="${i}"`, v.name, `${v.note}. ${v.C.mass.toLocaleString('tr-TR')} kg`, i === save.veh ? 'Kullanılıyor' : 'Seç', i === save.veh)).join('');
+  $('tires').innerHTML = TIRES.map((v, i) => card(`data-l="${i}"`, v.name, v.note, i === save.tire ? 'Takılı' : 'Tak', i === save.tire)).join('');
+  $('ups').innerHTML = UPGRADES.map(v => card(`data-u="${v.id}"`, v.name, v.note, save.up[v.id] ? 'Takılı' : 'Tak', save.up[v.id])).join('');
 }
-const pay = (own, pr) => { if (own) return true; if (save.money < pr) { say(`${tl(pr - save.money)} eksik. Görev yap, para kazan`); $('note').textContent = `${tl(pr - save.money)} eksik. Görevlerden para kazanabilirsin.`; return false; } save.money -= pr; snd.beep(980, .2); return true; };
 $('menu').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || st.fading) return; const d = b.dataset; $('note').textContent = '';
   if (d.tab) { opt.tab = d.tab; buildMenu(); $('menu').scrollTop = 0; } else if (d.m) setMap(+d.m); else if (d.s) changeSeason(+d.s, opt.time); else if (d.ti) changeSeason(opt.season, +d.ti); else if (d.p) { opt.paint = +d.p; store.set('paint', opt.paint); for (const c of Object.values(cars)) c.setPaint(opt.paint); buildMenu(); } else if (d.w) { opt.wx = +d.w; setWx(); buildMenu(); } else if (d.q) { setQuality(+d.q); buildMenu(); }
   else if (d.g) startMission(+d.g); else if (d.quit) { mis.stop(veh); endMission(null, true); buildMenu(); }
-  else if (d.v) { const i = +d.v; if (i !== save.veh && pay(save.own.includes(i), VEHICLES[i].price)) { if (!save.own.includes(i)) save.own.push(i); keep(); setVehicle(i); } }
-  else if (d.l) { const i = +d.l; if (pay(save.tires.includes(i), TIRES[i].price)) { if (!save.tires.includes(i)) save.tires.push(i); save.tire = i; keep(); veh.setUp(upNow()); buildMenu(); } }
-  else if (d.u) { const u = UPGRADES.find(q => q.id === d.u), own = u.id in save.up; if (pay(own, u.price)) { save.up[u.id] = own ? !save.up[u.id] : true; keep(); veh.setUp(upNow()); veh.fuel = mis.cur?.id === 'yakit' ? veh.fuel : veh.cap; buildMenu(); } }
+  else if (d.v) { const i = +d.v; if (i !== save.veh) setVehicle(i); }
+  else if (d.l) { const i = +d.l; save.tire = i; keep(); veh.setUp(upNow()); buildMenu(); }
+  else if (d.u) { save.up[d.u] = !save.up[d.u]; keep(); veh.setUp(upNow()); veh.fuel = mis.cur?.id === 'yakit' ? veh.fuel : veh.cap; buildMenu(); }
   else if (b.id === 'go') play();
 });
 function play(t) { st.playing = true; st.orbit = [0, 0]; $('menu').hidden = true; $('hud').hidden = false; camInit = true; snd.start(); if (!mis.cur) showBest(); say(typeof t === 'string' ? t : mis.cur ? mis.cur.note : 'Turuncu bayrakları izle, kapılardan geç', typeof t === 'string' ? 6 : 4); document.activeElement?.blur(); }

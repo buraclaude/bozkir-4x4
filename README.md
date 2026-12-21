@@ -5,7 +5,7 @@ Tarayıcıda çalışan 3D arazi sürüş oyunu. three.js ile yapıldı; araçla
 - İki harita: dağ ve orman, çöl ve kanyon
 - Dört mevsim, değişken hava, fırtına, tipi ve kum fırtınası
 - Üç araç: SUV, kısa arazi aracı, pikap
-- Dört görev, para kazanma, garaj ve yükseltmeler
+- Dört görev, garaj ve yükseltmeler; hepsi ücretsiz
 - Çamur, kar ve kumda çöken zemin; ayrı süspansiyonlar, diferansiyel kilitleri, vinç, hasar
 
 ## Çalıştırma

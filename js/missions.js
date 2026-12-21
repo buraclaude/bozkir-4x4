@@ -7,10 +7,10 @@ import { VEHICLES } from './vehicles.js';
 import { clamp, noise, rng } from './util.js';
 
 export const MISSIONS = [
-  { id: 'kurtar', name: 'Mahsur araç', pay: 800, note: 'Fırtınada batağa saplanan sürücüyü bul, vinçle (F) yola çek.' },
-  { id: 'yuk', name: 'Kırılacak yük', pay: 700, note: 'Sandıkları uzaktaki eve götür. Sarsıntı ve çarpma ödemeyi düşürür.' },
-  { id: 'yakit', name: 'Son damla', pay: 650, note: 'Az yakıtla uzaktaki eve var. Dolum yok, gazı idareli kullan.' },
-  { id: 'gozlem', name: 'Sessiz gözlem', pay: 500, note: 'Sürüye yavaşça 45 m yaklaş, ürkütmeden 12 saniye izle.' }
+  { id: 'kurtar', name: 'Mahsur araç', note: 'Fırtınada batağa saplanan sürücüyü bul, vinçle (F) yola çek.' },
+  { id: 'yuk', name: 'Kırılacak yük', note: 'Sandıkları uzaktaki eve götür. Sert sarsıntı ve çarpma yükü kırar.' },
+  { id: 'yakit', name: 'Son damla', note: 'Az yakıtla uzaktaki eve var. Dolum yok, gazı idareli kullan.' },
+  { id: 'gozlem', name: 'Sessiz gözlem', note: 'Sürüye yavaşça 45 m yaklaş, ürkütmeden 12 saniye izle.' }
 ];
 // duvar dokusu: damar ve leke (adobe/taş için lekeli, ahşap için çizgili)
 function grain(line) { const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'), im = x.createImageData(256, 256), p = 8; for (let j = 0; j < 256; j++) for (let i = 0; i < 256; i++) { const u = i / 256 * p, v = j / 256 * p, n = line ? noise(u * 4, v * .5, 32) * .5 + noise(u * 8, v, 64) * .4 : noise(u, v, p) * .45 + noise(u * 4, v * 4, p * 4) * .35 + noise(u * 8, v * 8, p * 8) * .25, k = (j * 256 + i) * 4; im.data.fill(clamp(200 + n * 75, 0, 255), k, k + 3); im.data[k + 3] = 255; } x.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.repeat.set(line ? 1 : 2, line ? 2 : 2); t.anisotropy = 8; return t; }
@@ -56,7 +56,7 @@ export class Missions {
   }
   // api: { veh, say, beep, npcCar(i), animals }
   async start(i, veh, level, npcCar) {
-    this.stop(veh); const D = MISSIONS[i], W = this.world, lv = Math.min(level, 5), H = this.house; const c = this.cur = { i, ...D, pay: Math.round(D.pay * (1 + lv * .12) / 10) * 10, lv, t: 0, hp: 100, see: 0, stage: 0 };
+    this.stop(veh); const D = MISSIONS[i], W = this.world, lv = Math.min(level, 5), H = this.house; const c = this.cur = { i, ...D, lv, t: 0, hp: 100, see: 0, stage: 0 };
     if (D.id === 'kurtar') { const s = this.mire(level), k = (VEHICLES.indexOf(veh.spec) + 1 + level % 2) % 3; c.target = { x: s.tx, z: s.tz }; c.s = s; this.npcM = await npcCar(k); const n = this.npc = new Vehicle(W, VEHICLES[k], {}); n.reset(s.x, s.z, s.yaw); n.running = false; n.bog = .17 + lv * .012; n.npc = null; c.from = [s.x, s.z]; veh.npc = n; this.npcM.show(true); }
     if (D.id === 'yuk') { veh.cargo = 240; c.target = { x: H.tx, z: H.tz }; }
     if (D.id === 'yakit') { c.target = { x: H.tx, z: H.tz }; }
@@ -67,14 +67,14 @@ export class Missions {
   // iki aracın gövdesi birbirine girmesin: her araç üç daireyle temsil edilir
   bump(a, b) { for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) { const at = (v, k) => v.toWorld([0, .1, (v.C.front + v.C.rear) / 2 + k * ((v.C.front - v.C.rear) / 2 - .92)]), r = at(a, i), s = at(b, j), d = [a.p[0] + r[0] - b.p[0] - s[0], 0, a.p[2] + r[2] - b.p[2] - s[2]], l = Math.hypot(d[0], d[2]), pen = 1.86 - l; if (pen <= 0 || l < .01 || Math.abs(a.p[1] - b.p[1]) > 1.8) continue; const n = [d[0] / l, 0, d[2] / l], va = a.velAt(r), vb = b.velAt(s), vn = (va[0] - vb[0]) * n[0] + (va[2] - vb[2]) * n[2], f = clamp(160000 * pen - 9000 * vn, 0, 160000), k = Math.sqrt(Math.min(1, pen)); void k; (a.ext ||= []).push([n.map(v => v * f), r]); (b.ext ||= []).push([n.map(v => -v * f), s]); if (vn < -1.2) { a.impact = Math.max(a.impact, -vn); a.dent(r.map((v, q) => v - n[q] * .9), n, -vn); } } }
   step(dt, veh) { const n = this.npc; if (!n) return; if (Math.hypot(n.p[0] - veh.p[0], n.p[2] - veh.p[2]) > 120 && n.rest > 2) return; this.bump(veh, n); n.step(dt, this.idle ||= { throttle: 0, brake: 0, steer: 0, hand: 0 }); n.rest = Math.hypot(...n.v) < .05 ? (n.rest || 0) + dt : 0; }
-  // Her karede; biten görevde { ok, pay, text } döner
+  // Her karede; biten görevde { ok, text } döner
   update(dt, veh, animals) {
     const c = this.cur, n = this.npc; if (n) { n.basis(); for (const w of n.wheels) w.vis = w.ext; } if (!c) return null; c.t += dt; const near = t => Math.hypot(t.x - veh.p[0], t.z - veh.p[2]); let goal = c.target; c.info = '';
     if (c.id === 'kurtar') {
       const d = Math.hypot(n.p[0] - c.from[0], n.p[2] - c.from[1]), tr = this.world.nearestTrail(n.p[0], n.p[2]), off = Math.hypot(tr.x - n.p[0], tr.z - n.p[2]); n.bog = (.17 + c.lv * .012) * clamp(1 - (d - 1.5) / 4, 0, 1); goal = { x: n.p[0], z: n.p[2] }; c.info = near(goal) > 32 ? 'Mahsur araca git' : veh.winch?.veh ? `${veh.winch.len < 3.2 ? 'Geri git' : 'Çekiliyor'}, yola ${Math.max(0, off - 6).toFixed(1).replace('.', ',')} m` : 'Burnunu araca dön, F ile vinci bağla';
       if (off < 6 || d > 18) return this.done(true, 'Sürücü yola çıktı');
     } else if (c.id === 'yuk') {
-      const g = Math.hypot(veh.g[0], veh.g[1], veh.g[2]), sh = Math.max(0, g - .6); c.hp -= Math.min(6, sh * 16 * dt + (veh.impact > 1.6 ? (veh.impact - 1.2) * .8 * Math.min(1, dt * 30) : 0)); if (veh.B[1][1] < .3) c.hp -= 25 * dt; c.info = `Yük %${Math.max(0, Math.round(c.hp))}`; if (c.hp <= 0) return this.done(false, 'Yük kırıldı'); if (near(c.target) < 9 && Math.abs(veh.speed) < 1.5) { c.pay = Math.round(c.pay * (.3 + .7 * c.hp / 100) / 10) * 10; return this.done(true, `Yük %${Math.round(c.hp)} sağlam ulaştı`); } if (near(c.target) < 14) c.info = 'Kapının önünde dur';
+      const g = Math.hypot(veh.g[0], veh.g[1], veh.g[2]), sh = Math.max(0, g - .6); c.hp -= Math.min(6, sh * 16 * dt + (veh.impact > 1.6 ? (veh.impact - 1.2) * .8 * Math.min(1, dt * 30) : 0)); if (veh.B[1][1] < .3) c.hp -= 25 * dt; c.info = `Yük %${Math.max(0, Math.round(c.hp))}`; if (c.hp <= 0) return this.done(false, 'Yük kırıldı'); if (near(c.target) < 9 && Math.abs(veh.speed) < 1.5) { return this.done(true, `Yük %${Math.round(c.hp)} sağlam ulaştı`); } if (near(c.target) < 14) c.info = 'Kapının önünde dur';
     } else if (c.id === 'yakit') {
       c.info = `Yakıt ${veh.fuel.toFixed(2).replace('.', ',')} L`; if (veh.fuel <= 0) return this.done(false, 'Yakıt yolda bitti'); if (near(c.target) < 9 && Math.abs(veh.speed) < 1.5) return this.done(true, `${veh.fuel.toFixed(2).replace('.', ',')} L yakıtla vardın`);
     } else {
@@ -82,5 +82,5 @@ export class Missions {
     }
     this.goal = goal; this.mk.visible = !!goal && near(goal) > 18; if (goal) this.mk.position.set(goal.x, this.world.height(goal.x, goal.z) + 30, goal.z); return null;
   }
-  done(ok, text) { const c = this.cur; this.cur = null; this.mk.visible = false; return { ok, pay: ok ? c.pay : 0, text, i: c.i }; }
+  done(ok, text) { const c = this.cur; this.cur = null; this.mk.visible = false; return { ok, text, i: c.i }; }
 }
